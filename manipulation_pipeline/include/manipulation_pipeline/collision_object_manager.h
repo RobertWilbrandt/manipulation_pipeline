@@ -59,7 +59,11 @@ public:
                          rclcpp::Logger log);
 
   std::vector<moveit_msgs::msg::CollisionObject> getCollisionObjects() const;
+  std::vector<moveit_msgs::msg::AttachedCollisionObject> getAttachedCollisionObjects() const;
+
   void applyCollisionObjects(const std::vector<moveit_msgs::msg::CollisionObject>& objects) const;
+  void applyAttachedCollisionObjects(
+    const std::vector<moveit_msgs::msg::AttachedCollisionObject>& objects) const;
 
 private:
   using SpawnObjectSrv = manipulation_pipeline_interfaces::srv::SpawnObject;

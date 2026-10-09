@@ -62,10 +62,12 @@ void ManipulationPipeline::reset(bool reset_params)
 {
   // Preserve collision objects
   std::vector<moveit_msgs::msg::CollisionObject> collision_objects;
+  std::vector<moveit_msgs::msg::AttachedCollisionObject> attached_collision_objects;
 
   if (m_collision_object_manager)
   {
-    collision_objects = m_collision_object_manager->getCollisionObjects();
+    collision_objects          = m_collision_object_manager->getCollisionObjects();
+    attached_collision_objects = m_collision_object_manager->getAttachedCollisionObjects();
   }
   m_planning_interface.reset();
   m_moveitcpp.reset();
@@ -121,7 +123,26 @@ void ManipulationPipeline::reset(bool reset_params)
     planning_pipeline, m_node, log.get_child("planning_interface"));
 
   // Re-apply collision objects
+  if (!collision_objects.empty() || !attached_collision_objects.empty())
+  {
+    RCLCPP_INFO(log,
+                "Re-Adding %zu collision objects:",
+                collision_objects.size() + attached_collision_objects.size());
+    for (const auto& object : collision_objects)
+    {
+      RCLCPP_INFO(log, "- %s", object.id.c_str());
+    }
+    for (const auto& object : attached_collision_objects)
+    {
+      RCLCPP_INFO(log, "- %s (attached to %s)", object.object.id.c_str(), object.link_name.c_str());
+    }
+  }
+  else
+  {
+    RCLCPP_INFO(log, "Scene contained no objects to be re-added");
+  }
   m_collision_object_manager->applyCollisionObjects(collision_objects);
+  m_collision_object_manager->applyAttachedCollisionObjects(attached_collision_objects);
 
   m_moveitcpp->getPlanningSceneMonitorNonConst()->providePlanningSceneService();
 

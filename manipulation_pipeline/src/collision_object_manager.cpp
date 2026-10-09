@@ -97,6 +97,16 @@ std::vector<moveit_msgs::msg::CollisionObject> CollisionObjectManager::getCollis
   return result;
 }
 
+std::vector<moveit_msgs::msg::AttachedCollisionObject>
+CollisionObjectManager::getAttachedCollisionObjects() const
+{
+  std::vector<moveit_msgs::msg::AttachedCollisionObject> result;
+
+  planning_scene_monitor::LockedPlanningSceneRO planning_scene{m_planning_scene_monitor};
+  planning_scene->getAttachedCollisionObjectMsgs(result);
+  return result;
+}
+
 void CollisionObjectManager::applyCollisionObjects(
   const std::vector<moveit_msgs::msg::CollisionObject>& objects) const
 {
@@ -107,6 +117,20 @@ void CollisionObjectManager::applyCollisionObjects(
     if (!m_planning_scene_monitor->processCollisionObjectMsg(ptr))
     {
       RCLCPP_ERROR(m_log, "Could not apply collision object '%s'", object.id.c_str());
+    }
+  }
+}
+
+void CollisionObjectManager::applyAttachedCollisionObjects(
+  const std::vector<moveit_msgs::msg::AttachedCollisionObject>& objects) const
+{
+  const auto ptr = std::make_shared<moveit_msgs::msg::AttachedCollisionObject>();
+  for (const auto& object : objects)
+  {
+    *ptr = object;
+    if (!m_planning_scene_monitor->processAttachedCollisionObjectMsg(ptr))
+    {
+      throw std::runtime_error{"Could not process attached collision object"};
     }
   }
 }
