@@ -108,12 +108,14 @@ Grasp::plan(const RobotModel& robot_model,
                  std::back_inserter(ee_link_names),
                  [](const auto* link) { return link->getName(); });
 
-  // Create collision object
+  // At the grasp pose, the tip coincides with the target subframe.
   moveit_msgs::msg::AttachedCollisionObject attached_collision_object;
-  attached_collision_object.object           = collision_object;
-  attached_collision_object.object.operation = moveit_msgs::msg::CollisionObject::ADD;
-  attached_collision_object.link_name        = tip_link->getName();
-  attached_collision_object.touch_links      = ee_link_names;
+  attached_collision_object.object                 = collision_object;
+  attached_collision_object.object.operation       = moveit_msgs::msg::CollisionObject::ADD;
+  attached_collision_object.object.header.frame_id = tip_link->getName();
+  tf2::convert(Eigen::Isometry3d{subframe_offset.inverse()}, attached_collision_object.object.pose);
+  attached_collision_object.link_name   = tip_link->getName();
+  attached_collision_object.touch_links = ee_link_names;
 
   // Plan
   const auto manipulation_plan = planManipulation(target_pose,
@@ -125,7 +127,6 @@ Grasp::plan(const RobotModel& robot_model,
                                                   context.planning_scene,
                                                   planner,
                                                   *context.plan_visualizer,
-
                                                   m_log);
 
   // Bookkeeping in planning scene
