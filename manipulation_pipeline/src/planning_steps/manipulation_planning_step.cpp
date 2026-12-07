@@ -50,6 +50,7 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
   const moveit::core::JointModelGroup* joint_group,
   const manipulation_pipeline_interfaces::msg::CartesianLimits& limits,
   const moveit_msgs::msg::AttachedCollisionObject& collision_object,
+  const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
   const std::shared_ptr<planning_scene::PlanningScene>& planning_scene,
   Planner& planner,
   MarkerInterface& visualizer,
@@ -89,13 +90,9 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
                 reference_link->getName(),
                 visualizer);
 
-  // Prepare planning scenes
-  const auto cartesian_planning_scene = planning_scene::PlanningScene::clone(planning_scene);
-  disableCollisions(*cartesian_planning_scene);
-
-  const auto attached_planning_scene =
-    planning_scene::PlanningScene::clone(cartesian_planning_scene);
-  attached_planning_scene->processAttachedCollisionObjectMsg(collision_object);
+  // Prepare the planning scene
+  const auto approach_planning_scene = planning_scene::PlanningScene::clone(planning_scene);
+  disableCollisions(*approach_planning_scene);
 
   // Invert approach as we plan starting from ik sample
   std::reverse(approach_waypoints.begin(), approach_waypoints.end()); // We plan in reverse
@@ -118,7 +115,7 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
                                                              reference_link->getName(),
                                                              approach_waypoints,
                                                              tip_link,
-                                                             cartesian_planning_scene,
+                                                             approach_planning_scene,
                                                              &approach_limits);
     if (!approach_trajectory || approach_trajectory->empty())
     {
@@ -126,12 +123,28 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
     }
     approach_trajectory->reverse();
 
+    // Retract starts at the approach endpoint, after the tool and object operations.
+    const auto retract_scene = approach_planning_scene->diff();
+    retract_scene->setCurrentState(approach_trajectory->getLastWayPoint());
+    if (tool_command.command == manipulation_pipeline_interfaces::msg::ToolCommand::COMMAND_JOINT)
+    {
+      retract_scene->getCurrentStateNonConst().setVariableValues(tool_command.joint_cmd);
+    }
+    if (!retract_scene->processAttachedCollisionObjectMsg(collision_object))
+    {
+      RCLCPP_INFO(log,
+                  "Could not apply object operation for '%s' in IK sample %zu",
+                  collision_object.object.id.c_str(),
+                  i + 1);
+      continue;
+    }
+
     RCLCPP_INFO(log, "Planning retract for sample %zu/%zu", i + 1, ik_samples.size());
-    auto retract_trajectory = planner.planCartesianSequence(state,
+    auto retract_trajectory = planner.planCartesianSequence(retract_scene->getCurrentState(),
                                                             reference_link->getName(),
                                                             retract_waypoints,
                                                             tip_link,
-                                                            attached_planning_scene,
+                                                            retract_scene,
                                                             &retract_limits);
     if (!retract_trajectory)
     {
