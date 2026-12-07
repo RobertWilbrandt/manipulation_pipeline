@@ -44,6 +44,7 @@
 #include <manipulation_pipeline_interfaces/msg/linear_motion.hpp>
 #include <manipulation_pipeline_interfaces/msg/tool_command.hpp>
 #include <moveit/robot_state/robot_state.hpp>
+#include <moveit/robot_trajectory/robot_trajectory.hpp>
 #include <moveit_msgs/msg/attached_collision_object.hpp>
 #include <span>
 #include <vector>
@@ -89,6 +90,12 @@ protected:
                    MarkerInterface& visualizer,
                    const rclcpp::Logger& log) const;
 
+  void updateSavedScene(
+    planning_scene::PlanningScene& scene,
+    const ManipulationPlan& plan,
+    const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
+    std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations) const;
+
   virtual std::vector<Eigen::Isometry3d>
   approachWaypoints(const Eigen::Isometry3d& offset) const = 0;
   virtual std::vector<Eigen::Isometry3d>
@@ -106,6 +113,13 @@ protected:
                       const Eigen::Isometry3d& offset) const;
 
 private:
+  // Returns the first failed object operation, or nullptr on success.
+  static const moveit_msgs::msg::AttachedCollisionObject*
+  applyApproach(planning_scene::PlanningScene& scene,
+                const robot_trajectory::RobotTrajectory& approach,
+                const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
+                std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations);
+
   void visualizePlan(const Eigen::Isometry3d& inital_pose,
                      const std::vector<Eigen::Isometry3d>& approach_waypoints,
                      const Eigen::Isometry3d& target_pose,

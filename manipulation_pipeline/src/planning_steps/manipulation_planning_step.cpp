@@ -39,6 +39,7 @@
 #include "manipulation_pipeline/planner.h"
 
 #include <algorithm>
+#include <fmt/format.h>
 #include <tf2_eigen/tf2_eigen.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
@@ -126,27 +127,14 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
 
     // Retract starts at the approach endpoint, after the tool and object operations.
     const auto retract_scene = approach_planning_scene->diff();
-    retract_scene->setCurrentState(approach_trajectory->getLastWayPoint());
-    if (tool_command.command == manipulation_pipeline_interfaces::msg::ToolCommand::COMMAND_JOINT)
+    if (const auto* failed_operation =
+          applyApproach(*retract_scene, *approach_trajectory, tool_command, object_operations))
     {
-      retract_scene->getCurrentStateNonConst().setVariableValues(tool_command.joint_cmd);
-    }
-    bool object_operations_succeeded = true;
-    for (const auto& operation : object_operations)
-    {
-      if (!retract_scene->processAttachedCollisionObjectMsg(operation))
-      {
-        RCLCPP_INFO(log,
-                    "Could not apply operation %u for object '%s' in IK sample %zu",
-                    static_cast<unsigned>(operation.object.operation),
-                    operation.object.id.c_str(),
-                    i + 1);
-        object_operations_succeeded = false;
-        break;
-      }
-    }
-    if (!object_operations_succeeded)
-    {
+      RCLCPP_INFO(log,
+                  "Could not apply operation %u for object '%s' in IK sample %zu",
+                  static_cast<unsigned>(failed_operation->object.operation),
+                  failed_operation->object.id.c_str(),
+                  i + 1);
       continue;
     }
 
@@ -209,6 +197,44 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
   retract_trajectory->setWayPointDurationFromPrevious(0, 0.1);
   return ManipulationPlan{
     std::move(ptp_trajectory), std::move(approach_trajectory), std::move(retract_trajectory)};
+}
+
+void ManipulationPlanningStepBase::updateSavedScene(
+  planning_scene::PlanningScene& scene,
+  const ManipulationPlan& plan,
+  const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
+  std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations) const
+{
+  if (const auto* failed_operation =
+        applyApproach(scene, *plan.approach, tool_command, object_operations))
+  {
+    throw std::runtime_error{
+      fmt::format("Could not apply operation {} for object '{}' to the saved planning scene",
+                  static_cast<unsigned>(failed_operation->object.operation),
+                  failed_operation->object.id)};
+  }
+  scene.setCurrentState(plan.retract->getLastWayPoint());
+}
+
+const moveit_msgs::msg::AttachedCollisionObject* ManipulationPlanningStepBase::applyApproach(
+  planning_scene::PlanningScene& scene,
+  const robot_trajectory::RobotTrajectory& approach,
+  const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
+  std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations)
+{
+  scene.setCurrentState(approach.getLastWayPoint());
+  if (tool_command.command == manipulation_pipeline_interfaces::msg::ToolCommand::COMMAND_JOINT)
+  {
+    scene.getCurrentStateNonConst().setVariableValues(tool_command.joint_cmd);
+  }
+  for (const auto& operation : object_operations)
+  {
+    if (!scene.processAttachedCollisionObjectMsg(operation))
+    {
+      return &operation;
+    }
+  }
+  return nullptr;
 }
 
 std::vector<Eigen::Isometry3d> ManipulationPlanningStepBase::convertLinearMotion(

@@ -143,13 +143,6 @@ Place::plan(const RobotModel& robot_model,
                                                   *context.plan_visualizer,
                                                   m_log);
 
-  // Bookkeeping in planning scene
-  context.planning_scene->setCurrentState(manipulation_plan.retract->getLastWayPoint());
-  for (const auto& attached_collision_object_op : attached_collision_object_operations)
-  {
-    context.planning_scene->processAttachedCollisionObjectMsg(attached_collision_object_op);
-  }
-
   // Create result
   auto result = std::make_shared<ActionSequence>(name(), goalHandle());
   result->add(std::make_shared<actions::ExecuteTrajectory>(
@@ -173,6 +166,10 @@ Place::plan(const RobotModel& robot_model,
   result->add(std::make_shared<actions::ExecuteTrajectory>(
     manipulation_plan.retract, m_goal->controller, std::vector{tip_link}, "retract"));
 
+  updateSavedScene(*context.planning_scene,
+                   manipulation_plan,
+                   m_goal->release_action,
+                   attached_collision_object_operations);
   return result;
 }
 
