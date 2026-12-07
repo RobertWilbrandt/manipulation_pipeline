@@ -38,6 +38,7 @@
 #include "manipulation_pipeline/ik_sampler.h"
 #include "manipulation_pipeline/planner.h"
 
+#include <algorithm>
 #include <tf2_eigen/tf2_eigen.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
@@ -49,7 +50,7 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
   const moveit::core::LinkModel* reference_link,
   const moveit::core::JointModelGroup* joint_group,
   const manipulation_pipeline_interfaces::msg::CartesianLimits& limits,
-  const moveit_msgs::msg::AttachedCollisionObject& collision_object,
+  std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations,
   const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
   const std::shared_ptr<planning_scene::PlanningScene>& planning_scene,
   Planner& planner,
@@ -130,12 +131,22 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
     {
       retract_scene->getCurrentStateNonConst().setVariableValues(tool_command.joint_cmd);
     }
-    if (!retract_scene->processAttachedCollisionObjectMsg(collision_object))
+    bool object_operations_succeeded = true;
+    for (const auto& operation : object_operations)
     {
-      RCLCPP_INFO(log,
-                  "Could not apply object operation for '%s' in IK sample %zu",
-                  collision_object.object.id.c_str(),
-                  i + 1);
+      if (!retract_scene->processAttachedCollisionObjectMsg(operation))
+      {
+        RCLCPP_INFO(log,
+                    "Could not apply operation %u for object '%s' in IK sample %zu",
+                    static_cast<unsigned>(operation.object.operation),
+                    operation.object.id.c_str(),
+                    i + 1);
+        object_operations_succeeded = false;
+        break;
+      }
+    }
+    if (!object_operations_succeeded)
+    {
       continue;
     }
 

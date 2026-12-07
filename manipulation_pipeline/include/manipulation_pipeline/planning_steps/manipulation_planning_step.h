@@ -45,6 +45,7 @@
 #include <manipulation_pipeline_interfaces/msg/tool_command.hpp>
 #include <moveit/robot_state/robot_state.hpp>
 #include <moveit_msgs/msg/attached_collision_object.hpp>
+#include <span>
 #include <vector>
 
 namespace planning_scene {
@@ -81,7 +82,7 @@ protected:
                    const moveit::core::LinkModel* reference_link,
                    const moveit::core::JointModelGroup* joint_group,
                    const manipulation_pipeline_interfaces::msg::CartesianLimits& limits,
-                   const moveit_msgs::msg::AttachedCollisionObject& collision_object,
+                   std::span<const moveit_msgs::msg::AttachedCollisionObject> object_operations,
                    const manipulation_pipeline_interfaces::msg::ToolCommand& tool_command,
                    const std::shared_ptr<planning_scene::PlanningScene>& planning_scene,
                    Planner& planner,
