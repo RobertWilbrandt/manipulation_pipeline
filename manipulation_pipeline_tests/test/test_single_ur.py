@@ -231,7 +231,8 @@ def test_pick_place(mapi_client):
         pose=PoseStamped(
             header=Header(frame_id="ur_base_link"),
             pose=Pose(
-                position=Point(x=0.5, y=0.1), orientation=Quaternion(x=1.0, w=0.0)
+                position=Point(x=0.5, y=0.1),
+                orientation=Quaternion(x=1.0, w=0.0),
             ),
         ),
         release_action=ToolCommand(

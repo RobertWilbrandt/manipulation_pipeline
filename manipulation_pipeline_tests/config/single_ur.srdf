@@ -74,6 +74,9 @@ are defined
     COLLISIONS: By default it is assumed that any link of the robot could potentially come into
     collision with any other link in the robot. This tag disables collision checking between a
     specified pair of links. -->
+    <disable_collisions link1="floor" link2="obstacle" reason="Adjacent" />
+    <disable_collisions link1="floor" link2="ur_base_link_inertia" reason="Adjacent" />
+    <disable_collisions link1="floor" link2="ur_shoulder_link" reason="Never" />
     <disable_collisions link1="gripper" link2="gripper_jaw_a" reason="Adjacent" />
     <disable_collisions link1="gripper" link2="ur_wrist_1_link" reason="Never" />
     <disable_collisions link1="gripper" link2="ur_wrist_2_link" reason="Never" />
