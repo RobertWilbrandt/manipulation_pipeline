@@ -25,7 +25,7 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
-from math import sqrt
+from math import isclose, sqrt
 
 import launch_pytest
 import pytest
@@ -147,7 +147,55 @@ def test_actuate_tool(mapi_client):
 
 
 @pytest.mark.launch(fixture=launch_description)
+def test_collision_objects(mapi_client):
+    def check_objects(expected_world, expected_attached):
+        objs, attached_objs = mapi_client.get_collision_objects()
+        assert len(objs) == expected_world
+        assert len(attached_objs) == expected_attached
+
+    check_objects(0, 0)
+
+    assert mapi_client.spawn_object(
+        name="box",
+        path="package://manipulation_pipeline_tests/meshes/test_box.stl",
+        pose=PoseStamped(
+            header=Header(frame_id="ur_base_link"),
+            pose=Pose(position=Point(x=0.5), orientation=Quaternion(x=1.0, w=0.0)),
+        ),
+    ).success
+    check_objects(1, 0)
+
+    assert not mapi_client.spawn_object(name="box", path="package://abc").success
+    check_objects(1, 0)
+
+    assert not mapi_client.remove_object(name="abc").success
+    check_objects(1, 0)
+    assert mapi_client.remove_object(name="box").success
+    check_objects(0, 0)
+
+    assert mapi_client.spawn_object(
+        name="box",
+        path="package://manipulation_pipeline_tests/meshes/test_box.stl",
+        pose=PoseStamped(
+            header=Header(frame_id="ur_base_link"),
+            pose=Pose(position=Point(x=0.5), orientation=Quaternion(x=1.0, w=0.0)),
+        ),
+        attach_link="ur_base_link",
+    ).success
+    check_objects(0, 1)
+
+    assert mapi_client.remove_objects(filter="abc").success
+    check_objects(0, 1)
+    assert mapi_client.remove_objects().success
+    check_objects(0, 0)
+
+
+@pytest.mark.launch(fixture=launch_description)
 def test_pick_place(mapi_client):
+    objs, attached_objs = mapi_client.get_collision_objects()
+    assert len(objs) == 0
+    assert len(attached_objs) == 0
+
     assert mapi_client.spawn_object(
         name="box",
         path="package://manipulation_pipeline_tests/meshes/test_box.stl",
@@ -174,6 +222,11 @@ def test_pick_place(mapi_client):
         ),
     )
 
+    objs, attached_objs = mapi_client.get_collision_objects()
+    assert len(objs) == 0
+    assert len(attached_objs) == 1
+    assert attached_objs[0].link_name == "gripper_tip"
+
     mapi_client.place(
         pose=PoseStamped(
             header=Header(frame_id="ur_base_link"),
@@ -186,3 +239,17 @@ def test_pick_place(mapi_client):
             joint_cmd=JointState(name=["gripper"], position=[0.1]),
         ),
     )
+
+    objs, attached_objs = mapi_client.get_collision_objects()
+    assert len(objs) == 1
+    assert len(attached_objs) == 0
+    assert (
+        objs[0].header.frame_id == "world"
+    )  # MoveIt doesn't keep the header frame, but uses tree root for non-attached objects
+    assert isclose(objs[0].pose.position.x, 0.5, abs_tol=1e-3)
+    assert isclose(objs[0].pose.position.y, 0.1, abs_tol=1e-3)
+    assert isclose(objs[0].pose.position.z, 0.0, abs_tol=1e-3)
+    assert isclose(objs[0].pose.orientation.x, 1.0, abs_tol=1e-3)
+    assert isclose(objs[0].pose.orientation.y, 0.0, abs_tol=1e-3)
+    assert isclose(objs[0].pose.orientation.z, 0.0, abs_tol=1e-3)
+    assert isclose(objs[0].pose.orientation.w, 0.0, abs_tol=1e-3)

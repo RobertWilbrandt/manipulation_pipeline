@@ -40,7 +40,13 @@ from manipulation_pipeline_interfaces.action import (
     MoveToPose,
     Place,
 )
-from manipulation_pipeline_interfaces.srv import SpawnObject
+from manipulation_pipeline_interfaces.srv import (
+    RemoveObject,
+    RemoveObjects,
+    SpawnObject,
+)
+from moveit_msgs.msg import PlanningSceneComponents
+from moveit_msgs.srv import GetPlanningScene
 from rclpy.action import ActionClient
 from rclpy.duration import Duration
 
@@ -82,7 +88,11 @@ class MapiClient:
         "grasp": Grasp,
         "place": Place,
     }
-    _SERVICES = {"spawn_object": SpawnObject}
+    _SERVICES = {
+        "spawn_object": SpawnObject,
+        "remove_object": RemoveObject,
+        "remove_objects": RemoveObjects,
+    }
 
     def __init__(self, node: rclpy.node.Node, ns: str = "manipulation_pipeline"):
         self._node = node
@@ -94,6 +104,9 @@ class MapiClient:
             timeout_sec=30.0,
         )
         self._wait_for_controller("joint_trajectory_controller", timeout_sec=30.0)
+        self._get_planning_scene_client = _wait_for_service(
+            node, GetPlanningScene, "/get_planning_scene", timeout_sec=20.0
+        )
 
         # Create service clients
         def make_method_service(c, t):
@@ -133,6 +146,21 @@ class MapiClient:
                 f"{action_name}_expect_abort",
                 make_method_action(client, action_type, expected_result="abort"),
             )
+
+    def get_collision_objects(self):
+        """Return the world objects and attached objects from the live planning scene."""
+        response = self._call_service(
+            self._get_planning_scene_client,
+            GetPlanningScene,
+            components=PlanningSceneComponents(
+                components=PlanningSceneComponents.WORLD_OBJECT_GEOMETRY
+                | PlanningSceneComponents.ROBOT_STATE_ATTACHED_OBJECTS
+            ),
+        )
+        return (
+            response.scene.world.collision_objects,
+            response.scene.robot_state.attached_collision_objects,
+        )
 
     def _wait_for_controller(self, controller_name, timeout_sec):
         deadline = self._node.get_clock().now() + Duration(seconds=timeout_sec)
