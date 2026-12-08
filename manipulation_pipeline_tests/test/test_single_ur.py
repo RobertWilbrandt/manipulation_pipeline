@@ -63,17 +63,27 @@ def launch_description():
     )
 
 
+@pytest.fixture(scope="function", autouse=True)
+def reset_scene(mapi_client):
+    assert mapi_client.remove_objects().success
+
+    world_objects, attached_objects = mapi_client.get_collision_objects()
+    assert not world_objects
+    assert not attached_objects
+
+    mapi_client.move_to_named_pose(pose_name="start", joint_group="ur")
+
+
 @pytest.mark.launch(fixture=launch_description)
 def test_move_to_named_pose(mapi_client):
     mapi_client.move_to_named_pose(pose_name="home", joint_group="ur")
     mapi_client.move_to_named_pose_expect_abort(
         pose_name="non_existent_pose", joint_group="ur"
     )
-    mapi_client.move_to_named_pose(pose_name="test_1", joint_group="ur")
+    mapi_client.move_to_named_pose(pose_name="test", joint_group="ur")
     mapi_client.move_to_named_pose_expect_abort(
         pose_name="home", joint_group="none_existent_group"
     )
-    mapi_client.move_to_named_pose(pose_name="test_2", joint_group="ur")
 
 
 @pytest.mark.launch(fixture=launch_description)

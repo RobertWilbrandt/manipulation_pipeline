@@ -43,15 +43,15 @@ are defined
         <joint name="ur_wrist_2_joint" value="0" />
         <joint name="ur_wrist_3_joint" value="0" />
     </group_state>
-    <group_state name="test_1" group="ur">
+    <group_state name="start" group="ur">
         <joint name="ur_elbow_joint" value="1.5708" />
         <joint name="ur_shoulder_lift_joint" value="-1.5708" />
         <joint name="ur_shoulder_pan_joint" value="-1.5708" />
         <joint name="ur_wrist_1_joint" value="-1.5708" />
         <joint name="ur_wrist_2_joint" value="-1.5708" />
-        <joint name="ur_wrist_3_joint" value="3.1416" />
+        <joint name="ur_wrist_3_joint" value="0" />
     </group_state>
-    <group_state name="test_2" group="ur">
+    <group_state name="test" group="ur">
         <joint name="ur_elbow_joint" value="2.3562" />
         <joint name="ur_shoulder_lift_joint" value="-2.3562" />
         <joint name="ur_shoulder_pan_joint" value="1.5708" />
