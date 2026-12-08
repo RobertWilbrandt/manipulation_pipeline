@@ -113,7 +113,15 @@ ManipulationPlan ManipulationPlanningStepBase::planManipulation(
   {
     const auto& state = ik_samples[i];
 
-    RCLCPP_INFO(log, "Planning approach for sample %zu/%zu", i + 1, ik_samples.size());
+    std::vector<double> state_pos;
+    state.copyJointGroupPositions(joint_group, state_pos);
+    const auto state_pos_str = fmt::format("[{}]", fmt::join(state_pos, ", "));
+    RCLCPP_INFO(log,
+                "Planning approach for sample %zu/%zu: %s",
+                i + 1,
+                ik_samples.size(),
+                state_pos_str.c_str());
+
     auto approach_trajectory = planner.planCartesianSequence(state,
                                                              reference_link->getName(),
                                                              approach_waypoints,
